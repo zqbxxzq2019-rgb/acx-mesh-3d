@@ -320,12 +320,13 @@
   }
 </style>
 
-<!-- Three.js 走 jsDelivr；版本与 importmap 必须一致 -->
+<!-- Three.js 本地托管（vendor/three，r170），去掉 CDN 冷启动等待 -->
+<link rel="modulepreload" href="./vendor/three/three.module.js" crossorigin>
 <script type="importmap">
 {
   "imports": {
-    "three": "https://fastly.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
   }
 }
 </script>
@@ -502,7 +503,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const envCache = {};
 let currentEnvKey = 'studio';
 const EXR_ENVS = {
-  mono: { url: 'assets/env/monochrome_studio_2k.hdr' }
+  mono: { url: 'assets/env/monochrome_studio_1k.hdr' }
 };
 
 function applyEnvTexture(tex) {
@@ -539,7 +540,6 @@ async function setEnvironment(key) {
 
 const initialEnv = new URLSearchParams(location.search).get('env') || 'mono';
 setEnvironment(initialEnv);
-
 const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 300);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -632,11 +632,18 @@ gltfLoader.load(
     });
 
     // 材质分槽：金属件保留金属度；织物软包优先保留 GLB 内嵌贴图，缺图时回退编织贴图；其余为硬塑料框架。
+    // 编织贴图按需加载：只有模型确实缺 baseColor 时才请求，省掉 1.1MB 无用下载
     const texLoader = new THREE.TextureLoader();
-    const fabricTex = texLoader.load('assets/model/fabric.jpg');
-    fabricTex.colorSpace = THREE.SRGBColorSpace;
-    fabricTex.wrapS = THREE.RepeatWrapping;
-    fabricTex.wrapT = THREE.RepeatWrapping;
+    let fabricTex = null;
+    const getFabricTex = () => {
+      if (!fabricTex) {
+        fabricTex = texLoader.load('assets/model/fabric.jpg');
+        fabricTex.colorSpace = THREE.SRGBColorSpace;
+        fabricTex.wrapS = THREE.RepeatWrapping;
+        fabricTex.wrapT = THREE.RepeatWrapping;
+      }
+      return fabricTex;
+    };
 
     model.traverse((o) => {
       if (!o.isMesh) return;
@@ -655,7 +662,7 @@ gltfLoader.load(
           mt.metalness = mt.metalness ?? 0;
           mt.envMapIntensity = mt.map ? 0.35 : 0.5;
           // 织物软包在确实缺贴图时，才回退到本地编织贴图
-          if (!mt.map && (n.includes('塑料PBR') || n.includes('Material #32'))) mt.map = fabricTex;
+          if (!mt.map && (n.includes('塑料PBR') || n.includes('Material #32'))) mt.map = getFabricTex();
         }
         mt.needsUpdate = true;
       });
@@ -991,6 +998,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
   projectHotspots();
 });
+
 </script>
 </body>
 </html>
