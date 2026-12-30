@@ -322,6 +322,9 @@
 
 <!-- Three.js 本地托管（vendor/three，r170），去掉 CDN 冷启动等待 -->
 <link rel="modulepreload" href="./vendor/three/three.module.js" crossorigin>
+<!-- 模型与环境图提前并行下载，不再等模块链路就绪后才发起 -->
+<link rel="preload" href="./assets/model/260.glb" as="fetch" type="model/gltf-binary" crossorigin>
+<link rel="preload" href="./assets/env/monochrome_studio_1k.hdr" as="fetch" crossorigin>
 <script type="importmap">
 {
   "imports": {
