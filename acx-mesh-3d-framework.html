@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>办公椅 · 3D 调节说明</title>
+<title>办公椅 · 3D 调节说明 / Office Chair · Adjustment Guide</title>
 <style>
   /* ============================ 基础与版面 ============================ */
   :root {
@@ -47,6 +47,31 @@
     font-size: 13px;
     color: var(--ink);
   }
+  .page__header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .lang-toggle {
+    border: 1px solid var(--ink);
+    background: none;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: #fff;
+  }
+  .lang-toggle:hover { border-color: var(--red); color: var(--red); }
 
   .layout {
     flex: 1;
@@ -134,6 +159,27 @@
     justify-content: center;
   }
   .stage__btn:hover { color: var(--red); }
+
+  /* 环境贴图切换（对比用） */
+  .env-switch {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    gap: 6px;
+    z-index: 4;
+  }
+  .env-switch button {
+    border: 1px solid #cfcfcf;
+    background: #fff;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 5px 11px;
+    cursor: pointer;
+  }
+  .env-switch button.is-active { border-color: var(--red); color: var(--red); }
+  .env-switch button:hover { border-color: var(--red); }
 
   .stage__badge {
     position: absolute;
@@ -288,8 +334,9 @@
 <body>
 <div class="page">
   <header class="page__header">
-    <h1>办公椅 · 调节说明（3D 框架）</h1>
-    <p>真实模型 260.glb；各功能调用模型内置动画片段演示，演示结束自动回到初始姿态与视角。</p>
+    <div class="page__header-row">
+      <button type="button" class="lang-toggle" data-lang-toggle aria-label="切换语言">EN</button>
+    </div>
   </header>
 
   <main class="layout">
@@ -297,8 +344,6 @@
     <section class="stage" data-stage>
       <canvas class="stage__canvas" data-canvas></canvas>
       <div class="hotspots" data-hotspots></div>
-
-      <div class="stage__badge">模型加载中…（模型较大，首次约需 20–30 秒，请稍候）</div>
 
       <div class="stage__toolbar">
         <button type="button" class="stage__btn" data-zoom-in aria-label="放大">＋</button>
@@ -309,9 +354,7 @@
     <!-- ============ 右：列表 / 详情 ============ -->
     <aside class="panel">
       <div data-list-wrap>
-        <p class="panel__intro">点击条目或编号，查看对应部位的调节演示。</p>
         <ul class="feature-list" data-list></ul>
-        <button type="button" class="panel__link" data-instructions>使用说明书</button>
       </div>
 
       <div class="active-section is-hidden" data-active>
@@ -337,7 +380,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 /* ======================================================================
@@ -353,27 +396,27 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
  *   seg     模型内置动画片段中对应的时间窗（秒）
  * ==================================================================== */
 const FEATURES = [
-  { id: 1, title: '靠背高度调节 · 65mm（Backrest Height Adjustment）', close: 1.3,
-    part: '椅背', seg: [2.10, 2.70], anchor: { frac: [0.5, 0.55, 0.5] },
-    detail: '靠背整体沿立柱升降 65mm，配合坐姿调整靠背支撑位置。' },
-  { id: 2, title: '靠背倾仰调节 · 13°（Backrest Tilt Control）', close: 1.3,
-    part: '02', seg: [3.10, 4.00], anchor: { frac: [0.5, 0.5, 0.5] },
-    detail: '靠背向后倾仰最大 13°，通过座椅左侧拨杆解锁与锁定。' },
-  { id: 3, title: '座垫倾仰调节 · 3°（Seat Tilt Control）', close: 1.25,
-    part: '03', seg: [4.20, 5.85], anchor: { frac: [0.5, 0.5, 0.5] },
-    detail: '座垫可小角度前倾 3°，配合前倾坐姿使用。' },
-  { id: 4, title: '扶手高度调节 · 70mm（Armrest Height Adjustment）', close: 1.1,
-    part: '扶手001', seg: [0.55, 1.55], anchor: { frac: [0.85, 0.5, 0.5] },
-    detail: '扶手立柱升降 70mm，与桌面和肘部高度配合。' },
-  { id: 5, title: '座深滑动调节 · 50mm（Seat Slide Control）', close: 1.25,
-    part: '05', seg: [8.40, 9.50], anchor: { frac: [0.5, 0.5, 0.5] },
-    detail: '座垫前后滑动 50mm，保证大腿与座垫前缘留出合理空隙。' },
-  { id: 6, title: '倾仰弹力调节（Tilt Tension Adjustment）', close: 1.3,
-    part: '06', seg: [9.70, 10.00], anchor: { frac: [0.5, 0.5, 0.5] },
-    detail: '旋钮调节靠背倾仰阻力，按体重选择软硬档位。' },
-  { id: 7, title: '座高调节 · 90mm（Seat Height Adjustment）', close: 1.3,
-    part: '07', seg: [6.30, 8.20], anchor: { frac: [0.5, 0.5, 0.5] },
-    detail: '整座升降 90mm，按小腿长度调整落座高度。' }
+  { id: 1, close: 1.05, part: '椅背', seg: [2.10, 2.70], anchor: { frac: [0.5, 0.55, 0.5] },
+    zh: { title: '靠背高度调节 · 65mm', detail: '靠背整体沿立柱升降 65mm，配合坐姿调整靠背支撑位置。' },
+    en: { title: 'Backrest Height Adjustment', detail: 'Backrest adjusts 65mm up and down along the column to set the support position to your posture.' } },
+  { id: 2, close: 1.05, part: '02', seg: [3.10, 4.00], anchor: { frac: [0.5, 0.5, 0.5] },
+    zh: { title: '靠背倾仰调节 · 13°', detail: '靠背向后倾仰最大 13°，通过座椅左侧拨杆解锁与锁定。' },
+    en: { title: 'Backrest Tilt Control', detail: 'Backrest reclines up to 13°; unlock and lock with the lever on the left side of the seat.' } },
+  { id: 3, close: 1.0, part: '03', seg: [4.20, 6.00], anchor: { frac: [0.5, 0.5, 0.5] },
+    zh: { title: '座垫倾仰调节 · 3°', detail: '座垫可小角度前倾 3°，配合前倾坐姿使用。' },
+    en: { title: 'Seat Tilt Control', detail: 'Seat tilts forward by up to 3° for a forward-leaning posture.' } },
+  { id: 4, close: 0.95, part: '扶手001', seg: [0.55, 1.55], anchor: { frac: [0.85, 0.5, 0.5] },
+    zh: { title: '扶手高度调节 · 70mm', detail: '扶手立柱升降 70mm，与桌面和肘部高度配合。' },
+    en: { title: 'Armrest Height Adjustment', detail: 'Armrests rise and lower 70mm to match the desk and elbow height.' } },
+  { id: 5, close: 1.0, part: '05', seg: [8.40, 9.50], anchor: { frac: [0.5, 0.5, 0.5] },
+    zh: { title: '座深滑动调节 · 50mm', detail: '座垫前后滑动 50mm，保证大腿与座垫前缘留出合理空隙。' },
+    en: { title: 'Seat Slide Control', detail: 'Seat slides forward and back 50mm to leave a proper gap under the thighs.' } },
+  { id: 6, close: 1.05, part: '06', seg: [9.70, 11.00], anchor: { frac: [0.5, 0.5, 0.5] },
+    zh: { title: '倾仰弹力调节', detail: '旋钮调节靠背倾仰阻力，按体重选择软硬档位。' },
+    en: { title: 'Tilt Tension Adjustment', detail: 'Knob adjusts the tilt resistance; choose a firmness level to match your weight.' } },
+  { id: 7, close: 1.05, part: '07', seg: [6.30, 8.20], anchor: { frac: [0.5, 0.5, 0.5] },
+    zh: { title: '座高调节 · 90mm', detail: '整座升降 90mm，按小腿长度调整落座高度。' },
+    en: { title: 'Seat Height Adjustment', detail: 'Whole seat lifts 90mm to set the sitting height for your lower-leg length.' } }
 ];
 
 /* 内置动画片段由模型自带的 All Animations 提供，mixer 在模型加载后初始化 */
@@ -390,20 +433,112 @@ const listWrap = document.querySelector('[data-list-wrap]');
 const activeEl = document.querySelector('[data-active]');
 const activeTitle = document.querySelector('[data-active-title]');
 const activeDesc = document.querySelector('[data-active-desc]');
+const introEl = document.querySelector('.panel__intro');
+const instructionsEl = document.querySelector('[data-instructions]');
+const replayEl = document.querySelector('[data-replay]');
+const toggleEl = document.querySelector('[data-lang-toggle]');
+
+/* ----------------------------- 中英文切换 ----------------------------- */
+let lang = 'en';
+const I18N = {
+  zh: {
+    title: '办公椅 · 调节说明（3D 框架）',
+    subtitle: '真实模型 260.glb；各功能调用模型内置动画片段演示，演示结束自动回到初始姿态与视角。',
+    intro: '点击条目或编号，查看对应部位的调节演示。',
+    instructions: '使用说明书',
+    replay: '重放',
+    manualAlert: '待接入真实使用说明书 PDF。'
+  },
+  en: {
+    title: 'Office Chair · Adjustment Guide (3D)',
+    subtitle: 'Real model 260.glb; each feature plays the built-in animation segment and returns to the initial pose and view after the demo.',
+    intro: 'Select an item or marker to view the corresponding adjustment.',
+    instructions: 'User Manual',
+    replay: 'Replay',
+    manualAlert: 'The user manual PDF will be linked here.'
+  }
+};
+const fText = (f, key) => f[lang][key];
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 2.0;
+renderer.toneMappingExposure = 1.3;
 renderer.shadowMap.enabled = false;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#ffffff');
 
+/* 产品棚拍环境：程序化柔光箱环境（无外部 HDR 依赖）。
+   上亮下暗的中性渐变背景 + 大面柔光箱，给塑胶/金属柔和定向反射，
+   避免通用 RoomEnvironment 那种四周白亮、把深色面料和框架冲平的问题。 */
+function buildStudioEnvironment(pmrem) {
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x8f9398);
+  const softbox = (w, h, color, intensity, pos, rot) => {
+    const mat = new THREE.MeshBasicMaterial({
+      side: THREE.DoubleSide,
+      color: new THREE.Color(color).multiplyScalar(intensity)
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(...pos); m.rotation.set(...rot); s.add(m);
+  };
+  // 顶部主柔光箱（塑形顶光）
+  softbox(6, 6, 0xffffff, 2.0, [0, 5, 1], [-Math.PI / 2, 0, 0]);
+  // 左前大柔光（主侧反射）
+  softbox(5, 5, 0xffffff, 1.3, [-4, 2, 2], [0, Math.PI / 3, 0]);
+  // 右侧柔光条（补光，偏弱）
+  softbox(3, 5, 0xeef1f5, 0.8, [4, 1.5, 1], [0, -Math.PI / 3, 0]);
+  // 后上方轮廓柔光
+  softbox(4, 3, 0xffffff, 1.0, [0, 3, -4], [0, Math.PI, 0]);
+  // 地面暗反射板（压低底部反射，保持深色件沉得住）
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24),
+    new THREE.MeshBasicMaterial({ color: 0x2e3033 }));
+  floor.position.y = -2; floor.rotation.x = -Math.PI / 2; s.add(floor);
+  return pmrem.fromScene(s, 0.08).texture;
+}
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-pmrem.dispose();
+const envCache = {};
+let currentEnvKey = 'studio';
+const EXR_ENVS = {
+  mono: { url: 'assets/env/monochrome_studio_2k.hdr' }
+};
+
+function applyEnvTexture(tex) {
+  const old = scene.environment;
+  scene.environment = tex;
+  if (old && old !== tex) old.dispose();
+}
+
+/* 各环境的环境反射强度：单色环境压暗一档，避免整体发灰发亮 */
+const ENV_INTENSITY = { studio: 1.0, mono: 0.62 };
+function applyEnvIntensity(key) {
+  if ('environmentIntensity' in scene) scene.environmentIntensity = ENV_INTENSITY[key] ?? 1;
+}
+
+async function setEnvironment(key) {
+  currentEnvKey = key;
+  applyEnvIntensity(key);
+  if (key === 'studio') {
+    applyEnvTexture(buildStudioEnvironment(pmrem));
+    return;
+  }
+  if (envCache[key]) { applyEnvTexture(envCache[key]); return; }
+  try {
+    const exr = await new RGBELoader().loadAsync(EXR_ENVS[key].url);
+    const envTex = pmrem.fromEquirectangular(exr).texture;
+    exr.dispose();
+    envCache[key] = envTex;
+    applyEnvTexture(envTex);
+  } catch (err) {
+    console.warn('HDR 加载失败，回退程序化棚拍', err);
+    applyEnvTexture(buildStudioEnvironment(pmrem));
+  }
+}
+
+const initialEnv = new URLSearchParams(location.search).get('env') || 'mono';
+setEnvironment(initialEnv);
 
 const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 300);
 
@@ -416,15 +551,15 @@ controls.zoomSpeed = 0.8;
 controls.minPolarAngle = THREE.MathUtils.degToRad(18);
 controls.maxPolarAngle = THREE.MathUtils.degToRad(86);
 
-/* 三点棚拍光：主光塑形 + 补光抬阴影 + 轮廓光分离深色框架与白底 */
-scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe4ea, 0.35));
-const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+/* 三点棚拍光：主光塑形 + 补光抬阴影 + 轮廓光分离深色框架与白底；强度配合棚拍环境压暗，避免洗白 */
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe4ea, 0.22));
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
 keyLight.position.set(3, 5, 4);
 scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight(0xf2f5ff, 0.5);
+const fillLight = new THREE.DirectionalLight(0xf2f5ff, 0.35);
 fillLight.position.set(-4, 2.5, 3);
 scene.add(fillLight);
-const rimLight = new THREE.DirectionalLight(0xffffff, 0.75);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.45);
 rimLight.position.set(-1, 4.5, -4);
 scene.add(rimLight);
 
@@ -510,16 +645,17 @@ gltfLoader.load(
         if (!mt) return;
         const n = mt.name || '';
         if (/Chrome|Aluminum|Anodized/i.test(n)) {
-          mt.color.set('#7d838a'); mt.metalness = 0.85; mt.roughness = 0.32; mt.envMapIntensity = 1.25;
-          if (!mt.map) mt.map = null;
+          // 金属件：只增强金属反射，保留 GLB 自带颜色与贴图；降低反射强度避免深色阳极氧化镜面反射成亮灰
+          mt.metalness = 0.7; mt.roughness = 0.38; mt.envMapIntensity = 0.8;
         } else if (/Environment|env/i.test(n)) {
           mt.color.set('#ffffff');
-        } else if (n.includes('塑料PBR') || n.includes('Material #32')) {
-          mt.color.set('#3b3e43'); mt.metalness = 0.0; mt.roughness = 0.95; mt.envMapIntensity = 0.5;
-          if (!mt.map) mt.map = fabricTex;
         } else {
-          mt.color.set('#1f2124'); mt.metalness = 0.0; mt.roughness = 0.82; mt.envMapIntensity = 0.6;
-          if (!mt.map) mt.map = null;
+          // 其余部件：完整保留 GLB 标准 PBR 的 baseColorFactor / 内嵌贴图 / 粗糙度 / 金属度，
+          // 不再叠加深灰底色，避免压暗织物纹理、把拨杆上的图标贴纸一起压黑。
+          mt.metalness = mt.metalness ?? 0;
+          mt.envMapIntensity = mt.map ? 0.35 : 0.5;
+          // 织物软包在确实缺贴图时，才回退到本地编织贴图
+          if (!mt.map && (n.includes('塑料PBR') || n.includes('Material #32'))) mt.map = fabricTex;
         }
         mt.needsUpdate = true;
       });
@@ -589,7 +725,7 @@ function fitDistance(zoom = 1) {
   const width = Math.max(boxSize.x, boxSize.z, 0.001);
   const distV = height / 2 / Math.tan(vFov / 2);
   const distH = width / 2 / Math.tan(hFov / 2);
-  return Math.max(distV, distH) * 1.32 * zoom;
+  return Math.max(distV, distH) * 1.15 * zoom;
 }
 
 const overviewCam = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
@@ -605,7 +741,7 @@ function frameInitial() {
     boxCenter.z + d * Math.cos(el) * Math.cos(az)
   );
   controls.target.copy(boxCenter);
-  controls.minDistance = fitDistance(0.9);
+  controls.minDistance = fitDistance(0.55);
   controls.maxDistance = fitDistance(2.6);
   controls.update();
   overviewCam.pos.copy(camera.position);
@@ -664,10 +800,12 @@ function focusFeature(feature) {
   const target = anchorWorld(feature, new THREE.Vector3());
   const dir = camera.position.clone().sub(controls.target).normalize();
   if (dir.lengthSq() < 1e-6) dir.set(0.5, 0.15, -0.85).normalize();
+  // 演示时整体后拉一档，避免贴得太近；数值越大离部件越远
+  const demoDist = feature.close * 2.0;
   camTween = {
     t: 0, dur: 0.9,
     fromPos: camera.position.clone(),
-    toPos: target.clone().addScaledVector(dir, feature.close),
+    toPos: target.clone().addScaledVector(dir, demoDist),
     fromTarget: controls.target.clone(),
     toTarget: target
   };
@@ -683,12 +821,14 @@ function zoomBy(factor) {
 
 controls.addEventListener('start', () => { camTween = null; });
 
-document.querySelector('[data-zoom-in]').addEventListener('click', () => zoomBy(0.85));
+document.querySelector('[data-zoom-in]').addEventListener('click', () => zoomBy(0.8));
 document.querySelector('[data-zoom-out]').addEventListener('click', () => zoomBy(1.18));
 
 /* ----------------------------- Lista y marcadores ----------------------------- */
 const listEl = document.querySelector('[data-list]');
 const hotspotEls = new Map();
+const rowTitleSpans = new Map();
+const state = { activeId: null };
 
 FEATURES.forEach((f) => {
   const el = document.createElement('button');
@@ -704,15 +844,41 @@ FEATURES.forEach((f) => {
   btn.type = 'button';
   btn.className = 'feature-row';
   btn.dataset.id = f.id;
-  btn.innerHTML = `
-    <span class="feature-row__num">${f.id}</span>
-    <span class="feature-row__title">${f.title}</span>`;
+  const num = document.createElement('span');
+  num.className = 'feature-row__num';
+  num.textContent = f.id;
+  const titleSpan = document.createElement('span');
+  titleSpan.className = 'feature-row__title';
+  titleSpan.textContent = fText(f, 'title');
+  btn.appendChild(num);
+  btn.appendChild(titleSpan);
+  rowTitleSpans.set(f.id, titleSpan);
   btn.addEventListener('click', () => setActive(f.id));
   row.appendChild(btn);
   listEl.appendChild(row);
 });
 
-const state = { activeId: null };
+function applyLang() {
+  const titleEl = document.querySelector('[data-i18n="title"]');
+  if (titleEl) titleEl.textContent = I18N[lang].title;
+  const subEl = document.querySelector('[data-i18n="subtitle"]');
+  if (subEl) subEl.textContent = I18N[lang].subtitle;
+  if (introEl) introEl.textContent = I18N[lang].intro;
+  if (instructionsEl) instructionsEl.textContent = I18N[lang].instructions;
+  replayEl.textContent = I18N[lang].replay;
+  toggleEl.textContent = lang === 'zh' ? 'EN' : '中';
+  rowTitleSpans.forEach((span, id) => {
+    const f = FEATURES.find((x) => x.id === id);
+    if (f) span.textContent = fText(f, 'title');
+  });
+  if (state.activeId != null) {
+    const af = FEATURES.find((x) => x.id === state.activeId);
+    if (af) {
+      activeTitle.textContent = fText(af, 'title');
+      activeDesc.textContent = fText(af, 'detail');
+    }
+  }
+}
 
 function setActive(id) {
   if (id === state.activeId) id = null;
@@ -724,8 +890,8 @@ function setActive(id) {
     focusFeature(feature);
     listWrap.classList.add('is-hidden');
     activeEl.classList.remove('is-hidden');
-    activeTitle.textContent = feature.title;
-    activeDesc.textContent = feature.detail;
+    activeTitle.textContent = fText(feature, 'title');
+    activeDesc.textContent = fText(feature, 'detail');
   } else {
     resetToRest();
     listWrap.classList.remove('is-hidden');
@@ -738,20 +904,22 @@ function setActive(id) {
   });
 }
 
-/* Repetir: reinicia la animación del ajuste activo */
+/* 重放：在当前镜头停留状态下只播放该功能动画，不再重新放大聚焦 */
 document.querySelector('[data-replay]').addEventListener('click', () => {
   const feature = FEATURES.find((f) => f.id === state.activeId);
   if (!feature) return;
   playSegment(feature);
-  focusFeature(feature);
 });
 
 /* Cerrar: vuelve a la lista y a la vista general */
 document.querySelector('[data-close]').addEventListener('click', () => setActive(null));
 
-document.querySelector('[data-instructions]').addEventListener('click', () => {
-  alert('待接入真实使用说明书 PDF。');
+/* 中英文切换 */
+toggleEl.addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  applyLang();
 });
+applyLang();
 
 /* ----------------------------- Proyección de marcadores ----------------------------- */
 const projected = new THREE.Vector3();
