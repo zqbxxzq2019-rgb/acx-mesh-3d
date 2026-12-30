@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>办公椅 · 3D 调节说明</title>
+<style>
+  /* ============================ 基础与版面 ============================ */
+  :root {
+    --ink: #333333;
+    --ink-strong: #101010;
+    --red: #d43e42;
+    --hotspot: rgba(0, 0, 0, 0.7);
+    --bg: #ffffff;
+    --stage-min: 420px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: "vitraFuturaV2", "Futura", "Open Sans", "Helvetica Neue", Arial,
+      "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  .page__header {
+    padding: 28px 40px 0;
+  }
+  .page__header h1 {
+    font-size: 22px;
+    font-weight: 300;
+    letter-spacing: 0.02em;
+    color: var(--ink-strong);
+  }
+  .page__header p {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+    gap: 32px;
+    padding: 24px 40px 40px;
+    align-items: stretch;
+  }
+
+  /* ============================ 左侧 3D 舞台 ============================ */
+  .stage {
+    position: relative;
+    min-height: var(--stage-min);
+    background: #ffffff;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .stage__canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  .stage__canvas:active { cursor: grabbing; }
+
+  .hotspots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* 热点：30px 深色圆点 + 白色编号，背侧半透明压暗 */
+  .hotspot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--hotspot);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    cursor: pointer;
+    opacity: 0.9;
+    transition: background 0.2s, opacity 0.2s;
+  }
+  .hotspot.is-back { opacity: 0.2; }
+  .hotspot.is-active { background: var(--red); }
+  .hotspot.is-hidden { display: none; }
+
+  /* 缩放工具条：左侧垂直居中，与原查看器一致 */
+  .stage__toolbar {
+    position: absolute;
+    left: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 4;
+  }
+  .stage__btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: none;
+    color: var(--ink);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stage__btn:hover { color: var(--red); }
+
+  .stage__badge {
+    position: absolute;
+    right: 20px;
+    top: 20px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #e6e8ea;
+    border-radius: 4px;
+    z-index: 4;
+  }
+
+  /* ============================ 右侧面板 ============================ */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 8px;
+  }
+
+  .panel__intro {
+    font-size: 17px;
+    line-height: 32.3px;
+    color: var(--ink-strong);
+    margin-bottom: 16px;
+  }
+
+  /* ---- 列表态 ---- */
+  .feature-list { list-style: none; }
+
+  .feature-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    width: 100%;
+    padding: 8px 0;
+    border: none;
+    border-bottom: 1px solid var(--red);
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--ink);
+  }
+  .feature-row__num {
+    font-size: 17px;
+    font-weight: 300;
+    width: 20px;
+    flex: none;
+    color: var(--ink);
+  }
+  .feature-row__title {
+    font-size: 17px;
+    font-weight: 300;
+    text-transform: uppercase;
+    line-height: 32.3px;
+    color: var(--ink);
+  }
+  .feature-row:hover .feature-row__title,
+  .feature-row.is-active .feature-row__title { color: var(--red); }
+  .feature-row.is-active .feature-row__num { color: var(--red); }
+
+  .panel__link {
+    margin-top: 18px;
+    font-size: 15px;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    align-self: flex-start;
+  }
+  .panel__link:hover { color: var(--red); }
+
+  /* ---- 详情态（选中条目后替换列表） ---- */
+  [data-list-wrap].is-hidden { display: none; }
+  .active-section { display: flex; flex-direction: column; }
+  .active-section.is-hidden { display: none; }
+
+  .active-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+  .active-section__title {
+    font-size: 26px;
+    font-weight: 300;
+    line-height: 32.3px;
+    color: var(--ink-strong);
+  }
+  .active-section__close {
+    flex: none;
+    width: 23px;
+    height: 23px;
+    border: none;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .active-section__close:hover { color: var(--red); }
+  .active-section__desc {
+    font-size: 17px;
+    font-weight: 300;
+    line-height: 32.3px;
+    color: var(--ink-strong);
+  }
+
+  .replay {
+    margin-top: 7px;
+    align-self: flex-start;
+    border: 1px solid var(--ink);
+    background: none;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 9px 21px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .replay:hover { border-color: var(--red); color: var(--red); }
+
+  /* ============================ 响应式 ============================ */
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; padding: 16px 20px 32px; }
+    .page__header { padding: 20px 20px 0; }
+    .stage { min-height: 360px; }
+  }
+</style>
+
+<!-- Three.js 走 jsDelivr；版本与 importmap 必须一致 -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://fastly.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body>
+<div class="page">
+  <header class="page__header">
+    <h1>办公椅 · 调节说明（3D 框架）</h1>
+    <p>真实模型 260.glb；各功能调用模型内置动画片段演示，演示结束自动回到初始姿态与视角。</p>
+  </header>
+
+  <main class="layout">
+    <!-- ============ 左：3D 舞台 ============ -->
+    <section class="stage" data-stage>
+      <canvas class="stage__canvas" data-canvas></canvas>
+      <div class="hotspots" data-hotspots></div>
+
+      <div class="stage__badge">模型加载中…（模型较大，首次约需 20–30 秒，请稍候）</div>
+
+      <div class="stage__toolbar">
+        <button type="button" class="stage__btn" data-zoom-in aria-label="放大">＋</button>
+        <button type="button" class="stage__btn" data-zoom-out aria-label="缩小">−</button>
+      </div>
+    </section>
+
+    <!-- ============ 右：列表 / 详情 ============ -->
+    <aside class="panel">
+      <div data-list-wrap>
+        <p class="panel__intro">点击条目或编号，查看对应部位的调节演示。</p>
+        <ul class="feature-list" data-list></ul>
+        <button type="button" class="panel__link" data-instructions>使用说明书</button>
+      </div>
+
+      <div class="active-section is-hidden" data-active>
+        <div class="active-section__header">
+          <div class="active-section__title" data-active-title></div>
+          <button type="button" class="active-section__close" data-close aria-label="关闭">
+            <svg width="22.627" height="22.628" viewBox="0 0 22.627 22.628">
+              <g transform="translate(-138.686 -250.93)">
+                <path d="M0 0h30v2H0z" transform="rotate(45 -232.85 294.58)"></path>
+                <path d="M0 0h30v2H0z" transform="rotate(135 28.395 159.581)"></path>
+              </g>
+            </svg>
+          </button>
+        </div>
+        <div class="active-section__desc" data-active-desc></div>
+        <button type="button" class="replay" data-replay>重放</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+/* ======================================================================
+ * Configuración
+ * ----------------------------------------------------------------------
+ * features: ajustes del sillón
+ *   id      número del marcador (1–9)
+ *   title   título del término
+ *   detail  descripción (texto provisional)
+ *   anchor  parte del modelo + desplazamiento local
+ *   close   distancia de cámara al enfocar la pieza
+ *
+ *   seg     模型内置动画片段中对应的时间窗（秒）
+ * ==================================================================== */
+const FEATURES = [
+  { id: 1, title: '靠背高度调节 · 65mm（Backrest Height Adjustment）', close: 1.3,
+    part: '椅背', seg: [2.10, 2.70], anchor: { frac: [0.5, 0.55, 0.5] },
+    detail: '靠背整体沿立柱升降 65mm，配合坐姿调整靠背支撑位置。' },
+  { id: 2, title: '靠背倾仰调节 · 13°（Backrest Tilt Control）', close: 1.3,
+    part: '02', seg: [3.10, 4.00], anchor: { frac: [0.5, 0.5, 0.5] },
+    detail: '靠背向后倾仰最大 13°，通过座椅左侧拨杆解锁与锁定。' },
+  { id: 3, title: '座垫倾仰调节 · 3°（Seat Tilt Control）', close: 1.25,
+    part: '03', seg: [4.20, 5.85], anchor: { frac: [0.5, 0.5, 0.5] },
+    detail: '座垫可小角度前倾 3°，配合前倾坐姿使用。' },
+  { id: 4, title: '扶手高度调节 · 70mm（Armrest Height Adjustment）', close: 1.1,
+    part: '扶手001', seg: [0.55, 1.55], anchor: { frac: [0.85, 0.5, 0.5] },
+    detail: '扶手立柱升降 70mm，与桌面和肘部高度配合。' },
+  { id: 5, title: '座深滑动调节 · 50mm（Seat Slide Control）', close: 1.25,
+    part: '05', seg: [8.40, 9.50], anchor: { frac: [0.5, 0.5, 0.5] },
+    detail: '座垫前后滑动 50mm，保证大腿与座垫前缘留出合理空隙。' },
+  { id: 6, title: '倾仰弹力调节（Tilt Tension Adjustment）', close: 1.3,
+    part: '06', seg: [9.70, 10.00], anchor: { frac: [0.5, 0.5, 0.5] },
+    detail: '旋钮调节靠背倾仰阻力，按体重选择软硬档位。' },
+  { id: 7, title: '座高调节 · 90mm（Seat Height Adjustment）', close: 1.3,
+    part: '07', seg: [6.30, 8.20], anchor: { frac: [0.5, 0.5, 0.5] },
+    detail: '整座升降 90mm，按小腿长度调整落座高度。' }
+];
+
+/* 内置动画片段由模型自带的 All Animations 提供，mixer 在模型加载后初始化 */
+let mixer = null;
+let clipAction = null;
+let segEnd = 0;
+let segmentPlaying = false;
+
+/* ----------------------------- Escena ----------------------------- */
+const stage = document.querySelector('[data-stage]');
+const canvas = document.querySelector('[data-canvas]');
+const hotspotsLayer = document.querySelector('[data-hotspots]');
+const listWrap = document.querySelector('[data-list-wrap]');
+const activeEl = document.querySelector('[data-active]');
+const activeTitle = document.querySelector('[data-active-title]');
+const activeDesc = document.querySelector('[data-active-desc]');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 2.0;
+renderer.shadowMap.enabled = false;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#ffffff');
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+
+const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 300);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.rotateSpeed = 0.7;
+controls.zoomSpeed = 0.8;
+controls.minPolarAngle = THREE.MathUtils.degToRad(18);
+controls.maxPolarAngle = THREE.MathUtils.degToRad(86);
+
+/* 三点棚拍光：主光塑形 + 补光抬阴影 + 轮廓光分离深色框架与白底 */
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdfe4ea, 0.35));
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+keyLight.position.set(3, 5, 4);
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xf2f5ff, 0.5);
+fillLight.position.set(-4, 2.5, 3);
+scene.add(fillLight);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.75);
+rimLight.position.set(-1, 4.5, -4);
+scene.add(rimLight);
+
+const pivot = new THREE.Group();
+scene.add(pivot);
+
+/* ----------------------------- Modelo real (GLTF) ----------------------------- */
+const fitGroup = new THREE.Group();
+const motionGroup = new THREE.Group();
+pivot.add(fitGroup);
+fitGroup.add(motionGroup);
+
+const modelBox = new THREE.Box3();
+const modelSize = new THREE.Vector3();
+const modelCenter = new THREE.Vector3();
+const modelMin = new THREE.Vector3();
+let modelReady = false;
+
+/* 功能编号 → 模型内对应部件组（节点名与 gltf 内一致） */
+const partNodes = new Map();
+const PART_BY_ID = { 1: '椅背', 2: '02', 3: '03', 4: '扶手001', 5: '05', 6: '06', 7: '07' };
+
+function resolveParts(model) {
+  const byName = new Map();
+  model.traverse((o) => {
+    if (!o.name) return;
+    const arr = byName.get(o.name) || [];
+    arr.push(o);
+    byName.set(o.name, arr);
+  });
+  Object.entries(PART_BY_ID).forEach(([id, name]) => {
+    const list = byName.get(name) || [];
+    if (!list.length) return;
+    const direct = list.find((o) => o.parent === model);
+    partNodes.set(Number(id), direct || list[0]);
+  });
+}
+
+function normalizeModel(object) {
+  modelBox.setFromObject(object);
+  modelBox.getSize(modelSize);
+  modelBox.getCenter(modelCenter);
+  const maxDim = Math.max(modelSize.x, modelSize.y, modelSize.z) || 1;
+  object.scale.setScalar(1.15 / maxDim);
+  modelBox.setFromObject(object);
+  modelBox.getSize(modelSize);
+  modelBox.getCenter(modelCenter);
+  object.position.x -= modelCenter.x;
+  object.position.z -= modelCenter.z;
+  object.position.y -= modelBox.min.y;
+  modelBox.setFromObject(fitGroup);
+  modelBox.getSize(modelSize);
+  modelBox.getCenter(modelCenter);
+  modelMin.copy(modelBox.min);
+}
+
+const badge = document.querySelector('.stage__badge');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+gltfLoader.load(
+  'assets/model/260.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false; o.receiveShadow = false;
+        o.frustumCulled = false;
+        if (o.geometry) { o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
+      }
+    });
+
+    // 材质分槽：金属件保留金属度；织物软包优先保留 GLB 内嵌贴图，缺图时回退编织贴图；其余为硬塑料框架。
+    const texLoader = new THREE.TextureLoader();
+    const fabricTex = texLoader.load('assets/model/fabric.jpg');
+    fabricTex.colorSpace = THREE.SRGBColorSpace;
+    fabricTex.wrapS = THREE.RepeatWrapping;
+    fabricTex.wrapT = THREE.RepeatWrapping;
+
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((mt) => {
+        if (!mt) return;
+        const n = mt.name || '';
+        if (/Chrome|Aluminum|Anodized/i.test(n)) {
+          mt.color.set('#7d838a'); mt.metalness = 0.85; mt.roughness = 0.32; mt.envMapIntensity = 1.25;
+          if (!mt.map) mt.map = null;
+        } else if (/Environment|env/i.test(n)) {
+          mt.color.set('#ffffff');
+        } else if (n.includes('塑料PBR') || n.includes('Material #32')) {
+          mt.color.set('#3b3e43'); mt.metalness = 0.0; mt.roughness = 0.95; mt.envMapIntensity = 0.5;
+          if (!mt.map) mt.map = fabricTex;
+        } else {
+          mt.color.set('#1f2124'); mt.metalness = 0.0; mt.roughness = 0.82; mt.envMapIntensity = 0.6;
+          if (!mt.map) mt.map = null;
+        }
+        mt.needsUpdate = true;
+      });
+    });
+
+    // 内置动画：All Animations 片段，按功能时间窗播放对应段
+    if (gltf.animations && gltf.animations.length) {
+      mixer = new THREE.AnimationMixer(model);
+      clipAction = mixer.clipAction(gltf.animations[0]);
+      clipAction.clampWhenFinished = true;
+      clipAction.setLoop(THREE.LoopOnce);
+    }
+
+    resolveParts(model);
+    motionGroup.add(model);
+    normalizeModel(model);
+    modelReady = true;
+    if (badge) badge.textContent = '真实模型 · 260.glb';
+    frameInitial();
+  },
+  undefined,
+  (err) => {
+    console.error('模型加载失败', err);
+    const viaFile = location.protocol === 'file:';
+    if (badge) badge.textContent = viaFile ? '模型加载失败：请用“启动预览.bat”打开' : '模型加载失败';
+  }
+);
+
+/* ----------------------------- 内置动画片段控制 ----------------------------- */
+function playSegment(feature) {
+  if (!mixer || !clipAction) return;
+  const [start, end] = feature.seg || [0, 0];
+  clipAction.reset();
+  clipAction.time = start;
+  clipAction.paused = false;
+  clipAction.play();
+  mixer.update(0);
+  segEnd = end;
+  segmentPlaying = true;
+}
+
+function resetToRest() {
+  if (!mixer || !clipAction) return;
+  clipAction.stop();
+  mixer.setTime(0); // 恢复片段初始姿态
+  segmentPlaying = false;
+}
+
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+/* ----------------------------- Cámara ----------------------------- */
+const box = new THREE.Box3();
+const boxSize = new THREE.Vector3();
+const boxCenter = new THREE.Vector3();
+
+function measure() {
+  box.setFromObject(pivot);
+  if (box.isEmpty()) box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
+  box.getSize(boxSize);
+  box.getCenter(boxCenter);
+}
+
+function fitDistance(zoom = 1) {
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+  const height = Math.max(boxSize.y, 0.001);
+  const width = Math.max(boxSize.x, boxSize.z, 0.001);
+  const distV = height / 2 / Math.tan(vFov / 2);
+  const distH = width / 2 / Math.tan(hFov / 2);
+  return Math.max(distV, distH) * 1.32 * zoom;
+}
+
+const overviewCam = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+
+function frameInitial() {
+  measure();
+  const az = THREE.MathUtils.degToRad(32);
+  const el = THREE.MathUtils.degToRad(8);
+  const d = fitDistance(1);
+  camera.position.set(
+    boxCenter.x + d * Math.cos(el) * Math.sin(az),
+    boxCenter.y + d * Math.sin(el),
+    boxCenter.z + d * Math.cos(el) * Math.cos(az)
+  );
+  controls.target.copy(boxCenter);
+  controls.minDistance = fitDistance(0.9);
+  controls.maxDistance = fitDistance(2.6);
+  controls.update();
+  overviewCam.pos.copy(camera.position);
+  overviewCam.target.copy(controls.target);
+}
+
+function focusOverview() {
+  camTween = {
+    t: 0, dur: 0.9,
+    fromPos: camera.position.clone(),
+    toPos: overviewCam.pos.clone(),
+    fromTarget: controls.target.clone(),
+    toTarget: overviewCam.target.clone()
+  };
+}
+
+let camTween = null;
+
+const _anchorBox = new THREE.Box3();
+const _anchorCenter = new THREE.Vector3();
+const _anchorSize = new THREE.Vector3();
+
+function anchorWorld(feature, out) {
+  const node = partNodes.get(feature.id);
+  const f = (feature.anchor && feature.anchor.frac) || [0.5, 0.5, 0.5];
+
+  // 优先：命中对应部件组，取该部件包围盒中心，再按 frac 在盒内微调
+  if (node) {
+    _anchorBox.setFromObject(node);
+    if (!_anchorBox.isEmpty()) {
+      _anchorBox.getCenter(_anchorCenter);
+      _anchorBox.getSize(_anchorSize);
+      out.set(
+        _anchorCenter.x + (f[0] - 0.5) * _anchorSize.x,
+        _anchorCenter.y + (f[1] - 0.5) * _anchorSize.y,
+        _anchorCenter.z + (f[2] - 0.5) * _anchorSize.z
+      );
+      return out; // 世界坐标
+    }
+  }
+
+  // 兜底：按整机包围盒比例定位
+  if (!modelReady || modelBox.isEmpty()) {
+    out.set(0, 0.5, 0);
+    return pivot.localToWorld(out);
+  }
+  out.set(
+    modelMin.x + f[0] * modelSize.x,
+    modelMin.y + f[1] * modelSize.y,
+    modelMin.z + f[2] * modelSize.z
+  );
+  return fitGroup.localToWorld(out);
+}
+
+function focusFeature(feature) {
+  const target = anchorWorld(feature, new THREE.Vector3());
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  if (dir.lengthSq() < 1e-6) dir.set(0.5, 0.15, -0.85).normalize();
+  camTween = {
+    t: 0, dur: 0.9,
+    fromPos: camera.position.clone(),
+    toPos: target.clone().addScaledVector(dir, feature.close),
+    fromTarget: controls.target.clone(),
+    toTarget: target
+  };
+}
+
+function zoomBy(factor) {
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const dist = camera.position.distanceTo(controls.target);
+  const next = THREE.MathUtils.clamp(dist * factor, controls.minDistance, controls.maxDistance);
+  camera.position.copy(controls.target).addScaledVector(dir, next);
+  controls.update();
+}
+
+controls.addEventListener('start', () => { camTween = null; });
+
+document.querySelector('[data-zoom-in]').addEventListener('click', () => zoomBy(0.85));
+document.querySelector('[data-zoom-out]').addEventListener('click', () => zoomBy(1.18));
+
+/* ----------------------------- Lista y marcadores ----------------------------- */
+const listEl = document.querySelector('[data-list]');
+const hotspotEls = new Map();
+
+FEATURES.forEach((f) => {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'hotspot';
+  el.textContent = String(f.id);
+  el.addEventListener('click', () => setActive(f.id));
+  hotspotsLayer.appendChild(el);
+  hotspotEls.set(f.id, el);
+
+  const row = document.createElement('li');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'feature-row';
+  btn.dataset.id = f.id;
+  btn.innerHTML = `
+    <span class="feature-row__num">${f.id}</span>
+    <span class="feature-row__title">${f.title}</span>`;
+  btn.addEventListener('click', () => setActive(f.id));
+  row.appendChild(btn);
+  listEl.appendChild(row);
+});
+
+const state = { activeId: null };
+
+function setActive(id) {
+  if (id === state.activeId) id = null;
+  state.activeId = id;
+  const feature = FEATURES.find((f) => f.id === id);
+
+  if (feature) {
+    playSegment(feature);
+    focusFeature(feature);
+    listWrap.classList.add('is-hidden');
+    activeEl.classList.remove('is-hidden');
+    activeTitle.textContent = feature.title;
+    activeDesc.textContent = feature.detail;
+  } else {
+    resetToRest();
+    listWrap.classList.remove('is-hidden');
+    activeEl.classList.add('is-hidden');
+  }
+
+  hotspotEls.forEach((el, hid) => el.classList.toggle('is-active', hid === id));
+  listEl.querySelectorAll('.feature-row').forEach((row) => {
+    row.classList.toggle('is-active', Number(row.dataset.id) === id);
+  });
+}
+
+/* Repetir: reinicia la animación del ajuste activo */
+document.querySelector('[data-replay]').addEventListener('click', () => {
+  const feature = FEATURES.find((f) => f.id === state.activeId);
+  if (!feature) return;
+  playSegment(feature);
+  focusFeature(feature);
+});
+
+/* Cerrar: vuelve a la lista y a la vista general */
+document.querySelector('[data-close]').addEventListener('click', () => setActive(null));
+
+document.querySelector('[data-instructions]').addEventListener('click', () => {
+  alert('待接入真实使用说明书 PDF。');
+});
+
+/* ----------------------------- Proyección de marcadores ----------------------------- */
+const projected = new THREE.Vector3();
+
+function projectHotspots() {
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  FEATURES.forEach((f) => {
+    const el = hotspotEls.get(f.id);
+    anchorWorld(f, projected);
+
+    const viewZ = projected.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    const behind = viewZ > 0;
+
+    projected.project(camera);
+    if (projected.z > 1 || projected.z < -1) { el.classList.add('is-hidden'); return; }
+
+    const x = (projected.x * 0.5 + 0.5) * w;
+    const y = (-projected.y * 0.5 + 0.5) * h;
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    el.classList.remove('is-hidden');
+    el.classList.toggle('is-back', behind);
+  });
+}
+
+/* ----------------------------- Redibujado ----------------------------- */
+function resize() {
+  const width = stage.clientWidth || window.innerWidth;
+  const height = stage.clientHeight || window.innerHeight;
+  if (!width || !height) return;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+}
+
+if ('ResizeObserver' in window) {
+  new ResizeObserver(resize).observe(stage);
+} else {
+  window.addEventListener('resize', resize);
+}
+
+frameInitial();
+resize();
+
+const clock = new THREE.Clock();
+
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (segmentPlaying && mixer && clipAction) {
+    mixer.update(dt);
+    if (clipAction.time >= segEnd) {
+      clipAction.paused = true;
+      segmentPlaying = false;
+    }
+  }
+
+
+  if (camTween) {
+    camTween.t += dt / camTween.dur;
+    const t = Math.min(1, camTween.t);
+    const e = easeOutCubic(t);
+    camera.position.lerpVectors(camTween.fromPos, camTween.toPos, e);
+    controls.target.lerpVectors(camTween.fromTarget, camTween.toTarget, e);
+    if (camTween.t >= 1) camTween = null;
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+  projectHotspots();
+});
+</script>
+</body>
+</html>
